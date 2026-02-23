@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Casagrand - Customer Delight Inbound Dashboard</title>
+
+<!-- XLSX parser (online). For fully-offline: download xlsx.full.min.js next to this HTML and change src to "./xlsx.full.min.js" -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+  :root {
+    --bg: #0b1220;
+    --text: #e8eefc;
+    --muted: #aab6d6;
+    --line: rgba(255,255,255,.10);
+    --accent: #ffb000;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, rgba(255,176,0,.18), transparent 60%),
+                radial-gradient(900px 500px at 90% 0%, rgba(64,196,99,.10), transparent 55%),
+                var(--bg);
+    color: var(--text);
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(12px);
+    background: rgba(11, 18, 32, .75);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  .topbar { display:flex; gap:14px; align-items:center; justify-content: space-between; }
+  .brand { display:flex; gap:14px; align-items:center; }
+  .brand img { height:34px; width:auto; border-radius: 8px; background: rgba(255,255,255,.06); padding:6px; }
+  .brand h1 { margin:0; font-size:16px; letter-spacing:.4px; font-weight: 800; }
+  .brand .sub { margin-top:2px; color: var(--muted); font-size:12px; font-weight: 600; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
+  .btn {
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.06);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 12px;
+    transition: transform .06s ease, background .2s ease, border-color .2s ease;
+    user-select:none;
+  }
+  .btn:hover { background: rgba(255,255,255,.09); }
+  .btn:active { transform: scale(.99); }
+  .btn.primary { border-color: rgba(255,176,0,.45); background: rgba(255,176,0,.12); }
+  .btn.danger { border-color: rgba(255,90,95,.35); background: rgba(255,90,95,.10); }
+  .pillbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pill {
+    border:1px solid var(--line);
+    background: rgba(255,255,255,.05);
+    padding:7px 10px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight: 800;
+    cursor:pointer;
+  }
+  .pill.active { border-color: rgba(255,176,0,.55); background: rgba(255,176,0,.14); }
+  .input {
+    border:1px solid var(--line);
+    background: rgba(255,255,255,.05);
+    color: var(--text);
+    padding:8px 10px;
+    border-radius:12px;
+    font-weight:700;
+    font-size:12px;
+    outline:none;
+  }
+  .hint { color: var(--muted); font-size:12px; line-height:1.4; }
+  main .wrap { padding-top:18px; padding-bottom:28px; }
+  .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap:12px; }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  }
+  .card h2 { margin:0 0 10px 0; font-size:13px; letter-spacing:.2px; }
+  .stat { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
+  .stat .big { font-size:28px; font-weight:900; letter-spacing:.5px; }
+  .stat .small { font-size:12px; color: var(--muted); font-weight:700; text-align:right; }
+  .kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr);} }
+  @media (max-width: 520px) {
+    .kpis { grid-template-columns: 1fr; }
+    .topbar { flex-direction: column; align-items:flex-start; }
+    .controls { justify-content:flex-start; }
+  }
+  .span-12 { grid-column: span 12; }
+  .span-6 { grid-column: span 6; }
+  @media (max-width: 900px) { .span-6 { grid-column: span 12; } }
+
+  table { width:100%; border-collapse: collapse; overflow:hidden; border-radius:14px; }
+  thead th {
+    font-size:12px; text-align:left; padding:10px 10px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-weight: 900;
+    cursor:pointer;
+    user-select:none;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding:10px 10px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    font-size:12px;
+    font-weight:650;
+    white-space: nowrap;
+  }
+  tbody tr:hover { background: rgba(255,255,255,.04); }
+  .right { text-align:right; }
+  .tag {
+    display:inline-flex; align-items:center; gap:6px;
+    padding: 5px 8px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:900;
+    border:1px solid var(--line);
+    background: rgba(255,255,255,.05);
+  }
+  .tag.accent { border-color: rgba(255,176,0,.45); background: rgba(255,176,0,.10); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .row .left { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .footnote { margin-top:8px; color: var(--muted); font-size:11px; line-height:1.4; }
+  .warn {
+    padding:10px 12px;
+    border:1px solid rgba(255,176,0,.35);
+    background: rgba(255,176,0,.10);
+    border-radius:14px;
+    color: var(--text);
+    font-size:12px;
+    font-weight:700;
+  }
+  .hidden { display:none; }
+  .scrollX { overflow-x:auto; }
+</style>
+</head>
+
+<body>
+<header>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <img alt="Casagrand Logo" src="data:image/png;base64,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" />
+        <div>
+          <h1>Casagrand - Customer Delight Inbound Dashboard</h1>
+          <div class="sub" id="subline">Upload raw data (.xlsx / .xls / .csv) to view metrics</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <label class="btn primary">
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" style="display:none" />
+          Upload Raw Data
+        </label>
+        <button class="btn" id="exportAllBtn" title="Export filtered rows to CSV">Full Export (Filtered)</button>
+        <button class="btn" id="exportSummaryBtn" title="Export the dashboard summary to CSV">Export Summary</button>
+        <button class="btn danger" id="resetBtn" title="Clear file and reset">Reset</button>
+      </div>
+    </div>
+
+    <div style="margin-top: 12px; display:flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+      <div class="pillbar" aria-label="Date filters">
+        <div class="pill active" data-range="YTD">YTD</div>
+        <div class="pill" data-range="QTD">QTD</div>
+        <div class="pill" data-range="MTD">MTD</div>
+        <div class="pill" data-range="WTD">WTD</div>
+        <div class="pill" data-range="FTD">FTD</div>
+        <div class="pill" data-range="CUSTOM">Custom</div>
+      </div>
+
+      <div style="display:flex; gap: 10px; flex-wrap: wrap; align-items:center;">
+        <div id="customRange" class="hidden" style="display:flex; gap: 10px; flex-wrap: wrap; align-items:center;">
+          <input class="input" id="fromDate" type="date" />
+          <input class="input" id="toDate" type="date" />
+          <button class="btn" id="applyCustomBtn">Apply</button>
+        </div>
+        <input class="input" id="searchBox" placeholder="Search (name / department / zone / category…)" style="min-width: 260px;" />
+      </div>
+    </div>
+
+    <div class="hint" style="margin-top:10px;">
+      ✅ <b>FTD / FTW / FTM / FTY</b> is shown as <b>separate columns</b> inside each table (not inside filter).
+      Sorting: click any table header. Each table has its own export.
+    </div>
+
+    <div id="warnings" class="warn hidden" style="margin-top:12px;"></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="grid">
+      <div class="card span-12">
+        <div class="row">
+          <div class="left">
+            <span class="tag accent" id="rangeTag">Filter Range: YTD</span>
+            <span class="tag" id="rowsTag">Rows: 0</span>
+            <span class="tag" id="inboundTag">Inbound Rows: 0</span>
+            <span class="tag" id="asofTag">As of: -</span>
+          </div>
+          <div class="left">
+            <span class="tag" id="createdColTag">Created Date: -</span>
+            <span class="tag" id="assignedColTag">Assigned To: -</span>
+            <span class="tag" id="deptColTag">Assigned Dept: -</span>
+            <span class="tag" id="zoneColTag">Zone: -</span>
+            <span class="tag" id="typeColTag">Type Source: -</span>
+          </div>
+        </div>
+        <div class="footnote" id="mappingNote">Waiting for file…</div>
+      </div>
+
+      <div class="card span-12">
+        <h2>Inbound KPIs (Filtered Range) + Snapshot (FTD/FTW/FTM/FTY)</h2>
+        <div class="kpis">
+          <div class="card" style="padding:12px;">
+            <div class="stat">
+              <div>
+                <div class="big" id="kpiTotal">0</div>
+                <div class="small">Inbound tickets created (Filtered)</div>
+              </div>
+              <span class="tag accent">Created</span>
+            </div>
+            <div class="footnote" id="kpiTotalSnap">FTD: 0 • FTW: 0 • FTM: 0 • FTY: 0</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div class="stat">
+              <div>
+                <div class="big" id="kpiTech">0</div>
+                <div class="small">Tech (Filtered)</div>
+              </div>
+              <span class="tag">Tech</span>
+            </div>
+            <div class="footnote" id="kpiTechSnap">FTD: 0 • FTW: 0 • FTM: 0 • FTY: 0</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div class="stat">
+              <div>
+                <div class="big" id="kpiNonTech">0</div>
+                <div class="small">Non-Tech (Filtered)</div>
+              </div>
+              <span class="tag">Non-Tech</span>
+            </div>
+            <div class="footnote" id="kpiNonTechSnap">FTD: 0 • FTW: 0 • FTM: 0 • FTY: 0</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div class="stat">
+              <div>
+                <div class="big" id="kpiRefund">0</div>
+                <div class="small">Refund (Filtered)</div>
+              </div>
+              <span class="tag">Refund</span>
+            </div>
+            <div class="footnote" id="kpiRefundSnap">FTD: 0 • FTW: 0 • FTM: 0 • FTY: 0</div>
+          </div>
+        </div>
+        <div class="footnote">Snapshot columns are always calculated from <b>Inbound</b> rows (and your search term), based on Created Date.</div>
+      </div>
+
+      <div class="card span-6">
+        <div class="row">
+          <div class="left"><h2 style="margin:0;">Ageing Buckets (days)</h2></div>
+          <div class="left"><button class="btn" id="exportAgeingBtn">Export</button></div>
+        </div>
+        <div class="scrollX"><div id="ageingTable"></div></div>
+      </div>
+
+      <div class="card span-6">
+        <div class="row">
+          <div class="left"><h2 style="margin:0;">Zone-wise Count</h2></div>
+          <div class="left"><button class="btn" id="exportZoneBtn">Export</button></div>
+        </div>
+        <div class="scrollX"><div id="zoneTable"></div></div>
+      </div>
+
+      <div class="card span-6">
+        <div class="row">
+          <div class="left"><h2 style="margin:0;">Assigned To (Person)</h2></div>
+          <div class="left"><button class="btn" id="exportAssignedBtn">Export</button></div>
+        </div>
+        <div class="scrollX"><div id="assignedTable"></div></div>
+      </div>
+
+      <div class="card span-6">
+        <div class="row">
+          <div class="left"><h2 style="margin:0;">Assigned Department</h2></div>
+          <div class="left"><button class="btn" id="exportDeptBtn">Export</button></div>
+        </div>
+        <div class="scrollX"><div id="deptTable"></div></div>
+      </div>
+
+      <div class="card span-12">
+        <div class="row">
+          <div class="left"><h2 style="margin:0;">Zone × Ticket Type (Tech / Non-Tech / Refund)</h2></div>
+          <div class="left"><button class="btn" id="exportZoneTypeBtn">Export</button></div>
+        </div>
+        <div class="scrollX"><div id="zoneTypeTable"></div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fmtInt = (n) => (Number.isFinite(n) ? n.toLocaleString("en-IN") : "0");
+  const norm = (s) => String(s ?? "").trim();
+  const normKey = (s) => norm(s).toLowerCase().replace(/\s+/g, " ").replace(/[\._-]+/g, " ");
+
+  const todayLocal = () => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  };
+
+  const parseExcelDate = (v) => {
+    if (v == null || v === "") return null;
+    if (v instanceof Date && !isNaN(v)) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+    if (typeof v === "number" && isFinite(v)) {
+      const epoch = new Date(Date.UTC(1899, 11, 30));
+      const d = new Date(epoch.getTime() + v * 86400000);
+      return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+    const s = String(v).trim();
+    const d1 = new Date(s);
+    if (!isNaN(d1)) return new Date(d1.getFullYear(), d1.getMonth(), d1.getDate());
+    const m = s.match(/^([0-3]?\d)[\/-]([0-1]?\d)[\/-](\d{4})$/);
+    if (m) {
+      const dd = Number(m[1]), mm = Number(m[2]) - 1, yyyy = Number(m[3]);
+      const d2 = new Date(yyyy, mm, dd);
+      if (!isNaN(d2)) return d2;
+    }
+    return null;
+  };
+
+  const startOfWeekMonday = (d) => {
+    const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const day = (dt.getDay() + 6) % 7;
+    dt.setDate(dt.getDate() - day);
+    return dt;
+  };
+  const quarterStart = (d) => new Date(d.getFullYear(), Math.floor(d.getMonth()/3)*3, 1);
+  const inRange = (d, a, b) => d && d >= a && d <= b;
+
+  const downloadCSV = (filename, rows) => {
+    if (!rows || !rows.length) { alert("Nothing to export."); return; }
+    const esc = (v) => {
+      const s = String(v ?? "");
+      if (/[",\n]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+      return s;
+    };
+    const headers = Object.keys(rows[0]);
+    const lines = [headers.join(",")].concat(rows.map(r => headers.map(h => esc(r[h])).join(",")));
+    const blob = new Blob([lines.join("\n")], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderTable = (container, data, columns, defaultSortKey=null) => {
+    let sortKey = defaultSortKey || columns[0].key;
+    let sortDir = "desc";
+
+    const sortData = () => {
+      data.sort((a,b) => {
+        const va = a[sortKey], vb = b[sortKey];
+        const na = (typeof va === "number") ? va : (Number(va) === Number(va) ? Number(va) : null);
+        const nb = (typeof vb === "number") ? vb : (Number(vb) === Number(vb) ? Number(vb) : null);
+        if (na != null && nb != null) return sortDir === "asc" ? (na-nb) : (nb-na);
+        const sa = String(va ?? "").toLowerCase();
+        const sb = String(vb ?? "").toLowerCase();
+        if (sa < sb) return sortDir === "asc" ? -1 : 1;
+        if (sa > sb) return sortDir === "asc" ? 1 : -1;
+        return 0;
+      });
+    };
+    sortData();
+
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    columns.forEach(col => {
+      const th = document.createElement("th");
+      th.textContent = col.label + (col.key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : "");
+      if (col.right) th.classList.add("right");
+      th.addEventListener("click", () => {
+        if (sortKey === col.key) sortDir = (sortDir === "asc" ? "desc" : "asc");
+        else { sortKey = col.key; sortDir = "desc"; }
+        container.innerHTML = "";
+        renderTable(container, data, columns, sortKey);
+      });
+      trh.appendChild(th);
+    });
+    thead.appendChild(trh);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    data.forEach(row => {
+      const tr = document.createElement("tr");
+      columns.forEach(col => {
+        const td = document.createElement("td");
+        const v = row[col.key];
+        td.textContent = col.fmt ? col.fmt(v) : (typeof v === "number" ? fmtInt(v) : (v ?? ""));
+        if (col.right) td.classList.add("right");
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  };
+
+  const groupCount = (rows, keyFn) => {
+    const m = new Map();
+    for (const r of rows) {
+      const k = keyFn(r);
+      const kk = k === "" ? "(Blank)" : k;
+      m.set(kk, (m.get(kk) || 0) + 1);
+    }
+    return m;
+  };
+
+  let rawRows = [];
+  let inboundRowsAll = [];
+  let filteredRows = [];
+  let inboundSearchRows = [];
+  let mapping = { createdDate:null, assignedTo:null, assignedDept:null, zone:null, inboundDept:null, age:null, ageing:null, typeHint:null };
+  let activeRange = "YTD";
+  let customFrom = null;
+  let customTo = null;
+  let searchTerm = "";
+
+  const pickColumn = (headers, candidates) => {
+    for (const re of candidates) {
+      const hit = headers.find(h => re.test(normKey(h)));
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const detectColumns = (rows) => {
+    const headers = rows.length ? Object.keys(rows[0]) : [];
+    return {
+      createdDate: pickColumn(headers, [/ticket created date/, /created date/, /^created$/, /ticket\s*create/, /date created/]),
+      assignedTo:  pickColumn(headers, [/^assigned to$/, /assigned to(?!.*dept)/, /owner/, /assignee/]),
+      assignedDept:pickColumn(headers, [/assigned to department/, /assigned department/, /assignee department/, /department assigned/]),
+      zone:        pickColumn(headers, [/^zone$/, /zone name/]),
+      inboundDept: pickColumn(headers, [/created by department/, /created\s*by\s*dept/, /source department/, /raised by department/]),
+      age:         pickColumn(headers, [/^age$/, /age \(days\)/, /age days/]),
+      ageing:      pickColumn(headers, [/^ageing$/, /aging/, /age bucket/, /age group/]),
+      typeHint:    pickColumn(headers, [/^category 2$/, /category\s*2/, /^category$/, /sub category/, /ticket type/, /issue type/]),
+    };
+  };
+
+  const classifyType = (r) => {
+    const v = norm(mapping.typeHint ? r[mapping.typeHint] : "");
+    const s = v.toLowerCase();
+    if (!s) return "Unknown";
+    if (s.includes("refund")) return "Refund";
+    if (s.includes("non tech") || s.includes("non-tech") || s.includes("nontechnical") || s.includes("non technical")) return "Non-Tech";
+    if (s.includes("tech") || s.includes("technical")) return "Tech";
+    return "Other";
+  };
+
+  const computeAgeDays = (r, asOfDate) => {
+    const vAge = mapping.age ? r[mapping.age] : null;
+    if (vAge != null && vAge !== "" && isFinite(Number(vAge))) return Math.max(0, Math.floor(Number(vAge)));
+    const vAg = norm(mapping.ageing ? r[mapping.ageing] : "").toLowerCase();
+    if (vAg) {
+      if (vAg.includes(">") || vAg.includes("above")) {
+        const m = vAg.match(/(\d+)/); if (m) return Number(m[1]) + 1;
+      }
+      const m = vAg.match(/(\d+)\s*[-to]+\s*(\d+)/);
+      if (m) return Number(m[2]);
+      const m2 = vAg.match(/(\d+)/);
+      if (m2) return Number(m2[1]);
+    }
+    const d = mapping.createdDate ? parseExcelDate(r[mapping.createdDate]) : null;
+    if (!d || !asOfDate) return null;
+    const diff = Math.round((asOfDate - d) / 86400000);
+    return Math.max(0, diff);
+  };
+
+  const bucketAge = (days) => {
+    if (days == null || !isFinite(days)) return "(Unknown)";
+    if (days < 7) return "< 7 days";
+    if (days <= 30) return "7–30 days";
+    return "> 30 days";
+  };
+
+  const getFilterRange = (rangeName) => {
+    const t = todayLocal();
+    if (rangeName === "FTD") return {from: t, to: t};
+    if (rangeName === "WTD") return {from: startOfWeekMonday(t), to: t};
+    if (rangeName === "MTD") return {from: new Date(t.getFullYear(), t.getMonth(), 1), to: t};
+    if (rangeName === "QTD") return {from: quarterStart(t), to: t};
+    return {from: new Date(t.getFullYear(), 0, 1), to: t};
+  };
+
+  const getSnapshotRanges = () => {
+    const t = todayLocal();
+    return {
+      FTD: {from: t, to: t},
+      FTW: {from: startOfWeekMonday(t), to: t},
+      FTM: {from: new Date(t.getFullYear(), t.getMonth(), 1), to: t},
+      FTY: {from: new Date(t.getFullYear(), 0, 1), to: t},
+    };
+  };
+
+  const filterByRange = (rows, rangeObj) => {
+    if (!mapping.createdDate) return rows;
+    return rows.filter(r => {
+      const d = parseExcelDate(r[mapping.createdDate]);
+      return d && inRange(d, rangeObj.from, rangeObj.to);
+    });
+  };
+
+  const makeSnapshotCounts = (rows, keyFn) => {
+    const ranges = getSnapshotRanges();
+    const out = {};
+    for (const label of ["FTD","FTW","FTM","FTY"]) {
+      const subset = mapping.createdDate ? filterByRange(rows, ranges[label]) : rows;
+      out[label] = groupCount(subset, keyFn);
+    }
+    return out;
+  };
+
+  const applyFilters = () => {
+    if (!rawRows.length) return;
+
+    const warnings = [];
+    const rangeObj = (activeRange === "CUSTOM")
+      ? {from: (customFrom || new Date(1900,0,1)), to: (customTo || todayLocal())}
+      : getFilterRange(activeRange);
+
+    const term = searchTerm.trim().toLowerCase();
+
+    inboundRowsAll = rawRows;
+    if (mapping.inboundDept) {
+      inboundRowsAll = rawRows.filter(r => String(r[mapping.inboundDept] ?? "").toLowerCase().includes("inbound"));
+      if (!inboundRowsAll.length) {
+        warnings.push("Inbound filter found 0 rows using column: " + mapping.inboundDept + ". Showing ALL rows as Inbound.");
+        inboundRowsAll = rawRows;
+      }
+    } else {
+      warnings.push("Could not find a “Created by Department” column. Treating ALL rows as Inbound.");
+    }
+
+    const searchFiltered = inboundRowsAll.filter(r => {
+      if (!term) return true;
+      const hay = [];
+      if (mapping.assignedTo) hay.push(r[mapping.assignedTo]);
+      if (mapping.assignedDept) hay.push(r[mapping.assignedDept]);
+      if (mapping.zone) hay.push(r[mapping.zone]);
+      if (mapping.typeHint) hay.push(r[mapping.typeHint]);
+      for (const k in r) hay.push(r[k]);
+      return hay.some(v => String(v ?? "").toLowerCase().includes(term));
+    });
+
+    inboundSearchRows = searchFiltered;
+
+    if (mapping.createdDate) {
+      filteredRows = filterByRange(searchFiltered, rangeObj);
+      if (!filteredRows.length) warnings.push("Date filter returned 0 rows. Check Created Date formatting.");
+    } else {
+      warnings.push("Could not find a Created Date column. Date filters cannot be applied; showing all inbound rows for Filtered metrics.");
+      filteredRows = searchFiltered;
+    }
+
+    const w = $("warnings");
+    if (warnings.length) { w.classList.remove("hidden"); w.textContent = warnings.join("  |  "); }
+    else { w.classList.add("hidden"); w.textContent = ""; }
+
+    $("rangeTag").textContent = "Filter Range: " + activeRange;
+    $("rowsTag").textContent = "Rows: " + fmtInt(rawRows.length);
+    $("inboundTag").textContent = "Inbound Rows: " + fmtInt(inboundRowsAll.length);
+    $("asofTag").textContent = "As of: " + new Date().toLocaleString();
+
+    renderAll(rangeObj.to);
+  };
+
+  const renderAll = (asOf) => {
+    $("kpiTotal").textContent = fmtInt(filteredRows.length);
+    const typeCounts = {"Tech":0,"Non-Tech":0,"Refund":0};
+    const asOfDate = asOf || todayLocal();
+    for (const r of filteredRows) {
+      const t = classifyType(r);
+      if (t in typeCounts) typeCounts[t]++;
+    }
+    $("kpiTech").textContent = fmtInt(typeCounts["Tech"]);
+    $("kpiNonTech").textContent = fmtInt(typeCounts["Non-Tech"]);
+    $("kpiRefund").textContent = fmtInt(typeCounts["Refund"]);
+
+    const snapRanges = getSnapshotRanges();
+    const snap = {};
+    for (const label of ["FTD","FTW","FTM","FTY"]) {
+      const subset = mapping.createdDate ? filterByRange(inboundSearchRows, snapRanges[label]) : inboundSearchRows;
+      snap[label] = {
+        total: subset.length,
+        tech: subset.filter(r => classifyType(r)==="Tech").length,
+        nontech: subset.filter(r => classifyType(r)==="Non-Tech").length,
+        refund: subset.filter(r => classifyType(r)==="Refund").length,
+      };
+    }
+    $("kpiTotalSnap").textContent = `FTD: ${fmtInt(snap.FTD.total)} • FTW: ${fmtInt(snap.FTW.total)} • FTM: ${fmtInt(snap.FTM.total)} • FTY: ${fmtInt(snap.FTY.total)}`;
+    $("kpiTechSnap").textContent = `FTD: ${fmtInt(snap.FTD.tech)} • FTW: ${fmtInt(snap.FTW.tech)} • FTM: ${fmtInt(snap.FTM.tech)} • FTY: ${fmtInt(snap.FTY.tech)}`;
+    $("kpiNonTechSnap").textContent = `FTD: ${fmtInt(snap.FTD.nontech)} • FTW: ${fmtInt(snap.FTW.nontech)} • FTM: ${fmtInt(snap.FTM.nontech)} • FTY: ${fmtInt(snap.FTY.nontech)}`;
+    $("kpiRefundSnap").textContent = `FTD: ${fmtInt(snap.FTD.refund)} • FTW: ${fmtInt(snap.FTW.refund)} • FTM: ${fmtInt(snap.FTM.refund)} • FTY: ${fmtInt(snap.FTY.refund)}`;
+
+    const ageingKeyFn = (r) => bucketAge(computeAgeDays(r, asOfDate));
+    const totalAge = groupCount(filteredRows, ageingKeyFn);
+    const snapAge = makeSnapshotCounts(inboundSearchRows, ageingKeyFn);
+    const buckets = ["< 7 days","7–30 days","> 30 days","(Unknown)"];
+    const ageingRows = buckets.map(b => ({
+      bucket: b,
+      total: totalAge.get(b) || 0,
+      FTD: snapAge.FTD.get(b) || 0,
+      FTW: snapAge.FTW.get(b) || 0,
+      FTM: snapAge.FTM.get(b) || 0,
+      FTY: snapAge.FTY.get(b) || 0,
+    }));
+    $("ageingTable").innerHTML = "";
+    renderTable($("ageingTable"), ageingRows, [
+      {key:"bucket", label:"Ageing Bucket"},
+      {key:"total", label:"Total (Filtered)", right:true},
+      {key:"FTD", label:"FTD", right:true},
+      {key:"FTW", label:"FTW", right:true},
+      {key:"FTM", label:"FTM", right:true},
+      {key:"FTY", label:"FTY", right:true},
+    ], "total");
+
+    const zoneKeyFn = (r) => norm(mapping.zone ? r[mapping.zone] : "") || "(Blank)";
+    const totalZone = groupCount(filteredRows, zoneKeyFn);
+    const snapZone = makeSnapshotCounts(inboundSearchRows, zoneKeyFn);
+    const keysZone = new Set([...totalZone.keys(), ...snapZone.FTD.keys(), ...snapZone.FTW.keys(), ...snapZone.FTM.keys(), ...snapZone.FTY.keys()]);
+    const zoneRows = Array.from(keysZone).map(k => ({
+      zone: k,
+      total: totalZone.get(k) || 0,
+      FTD: snapZone.FTD.get(k) || 0,
+      FTW: snapZone.FTW.get(k) || 0,
+      FTM: snapZone.FTM.get(k) || 0,
+      FTY: snapZone.FTY.get(k) || 0,
+    })).sort((a,b)=>b.total-a.total);
+    $("zoneTable").innerHTML = "";
+    renderTable($("zoneTable"), zoneRows, [
+      {key:"zone", label:"Zone"},
+      {key:"total", label:"Total (Filtered)", right:true},
+      {key:"FTD", label:"FTD", right:true},
+      {key:"FTW", label:"FTW", right:true},
+      {key:"FTM", label:"FTM", right:true},
+      {key:"FTY", label:"FTY", right:true},
+    ], "total");
+
+    const asgKeyFn = (r) => norm(mapping.assignedTo ? r[mapping.assignedTo] : "") || "(Blank)";
+    const totalAsg = groupCount(filteredRows, asgKeyFn);
+    const snapAsg = makeSnapshotCounts(inboundSearchRows, asgKeyFn);
+    const keysAsg = new Set([...totalAsg.keys(), ...snapAsg.FTD.keys(), ...snapAsg.FTW.keys(), ...snapAsg.FTM.keys(), ...snapAsg.FTY.keys()]);
+    const asgRows = Array.from(keysAsg).map(k => ({
+      person: k,
+      total: totalAsg.get(k) || 0,
+      FTD: snapAsg.FTD.get(k) || 0,
+      FTW: snapAsg.FTW.get(k) || 0,
+      FTM: snapAsg.FTM.get(k) || 0,
+      FTY: snapAsg.FTY.get(k) || 0,
+    })).sort((a,b)=>b.total-a.total);
+    $("assignedTable").innerHTML = "";
+    renderTable($("assignedTable"), asgRows, [
+      {key:"person", label:"Assigned To"},
+      {key:"total", label:"Total (Filtered)", right:true},
+      {key:"FTD", label:"FTD", right:true},
+      {key:"FTW", label:"FTW", right:true},
+      {key:"FTM", label:"FTM", right:true},
+      {key:"FTY", label:"FTY", right:true},
+    ], "total");
+
+    const deptKeyFn = (r) => norm(mapping.assignedDept ? r[mapping.assignedDept] : "") || "(Blank)";
+    const totalDept = groupCount(filteredRows, deptKeyFn);
+    const snapDept = makeSnapshotCounts(inboundSearchRows, deptKeyFn);
+    const keysDept = new Set([...totalDept.keys(), ...snapDept.FTD.keys(), ...snapDept.FTW.keys(), ...snapDept.FTM.keys(), ...snapDept.FTY.keys()]);
+    const deptRows = Array.from(keysDept).map(k => ({
+      department: k,
+      total: totalDept.get(k) || 0,
+      FTD: snapDept.FTD.get(k) || 0,
+      FTW: snapDept.FTW.get(k) || 0,
+      FTM: snapDept.FTM.get(k) || 0,
+      FTY: snapDept.FTY.get(k) || 0,
+    })).sort((a,b)=>b.total-a.total);
+    $("deptTable").innerHTML = "";
+    renderTable($("deptTable"), deptRows, [
+      {key:"department", label:"Assigned Department"},
+      {key:"total", label:"Total (Filtered)", right:true},
+      {key:"FTD", label:"FTD", right:true},
+      {key:"FTW", label:"FTW", right:true},
+      {key:"FTM", label:"FTM", right:true},
+      {key:"FTY", label:"FTY", right:true},
+    ], "total");
+
+    const ztKeyFn = (r) => {
+      const z = norm(mapping.zone ? r[mapping.zone] : "") || "(Blank)";
+      const t = classifyType(r);
+      return z + " | " + t;
+    };
+    const totalZT = groupCount(filteredRows, ztKeyFn);
+    const snapZT = makeSnapshotCounts(inboundSearchRows, ztKeyFn);
+    const keysZT = new Set([...totalZT.keys(), ...snapZT.FTD.keys(), ...snapZT.FTW.keys(), ...snapZT.FTM.keys(), ...snapZT.FTY.keys()]);
+    const ztRows = Array.from(keysZT).map(k => {
+      const parts = k.split(" | ");
+      return {
+        zone: parts[0] || "",
+        type: parts[1] || "",
+        total: totalZT.get(k) || 0,
+        FTD: snapZT.FTD.get(k) || 0,
+        FTW: snapZT.FTW.get(k) || 0,
+        FTM: snapZT.FTM.get(k) || 0,
+        FTY: snapZT.FTY.get(k) || 0,
+      };
+    }).sort((a,b)=> (a.zone.localeCompare(b.zone)) || (b.total-a.total));
+    $("zoneTypeTable").innerHTML = "";
+    renderTable($("zoneTypeTable"), ztRows, [
+      {key:"zone", label:"Zone"},
+      {key:"type", label:"Type"},
+      {key:"total", label:"Total (Filtered)", right:true},
+      {key:"FTD", label:"FTD", right:true},
+      {key:"FTW", label:"FTW", right:true},
+      {key:"FTM", label:"FTM", right:true},
+      {key:"FTY", label:"FTY", right:true},
+    ], "total");
+
+    $("createdColTag").textContent = "Created Date: " + (mapping.createdDate || "Not found");
+    $("assignedColTag").textContent = "Assigned To: " + (mapping.assignedTo || "Not found");
+    $("deptColTag").textContent = "Assigned Dept: " + (mapping.assignedDept || "Not found");
+    $("zoneColTag").textContent = "Zone: " + (mapping.zone || "Not found");
+    $("typeColTag").textContent = "Type Source: " + (mapping.typeHint || "Not found");
+    $("mappingNote").textContent =
+      "Auto-mapping used. If any column shows 'Not found', rename your header in Excel (e.g., 'Ticket Created Date', 'Assigned To', 'Assigned To Department', 'Zone', 'Created by Department', 'Category 2').";
+  };
+
+  const exportAgeing = () => {
+    const t = todayLocal();
+    const snapRanges = getSnapshotRanges();
+    const buckets = ["< 7 days","7–30 days","> 30 days","(Unknown)"];
+    const totalM = groupCount(filteredRows, r => bucketAge(computeAgeDays(r, t)));
+    const ftdM = groupCount(filterByRange(inboundSearchRows, snapRanges.FTD), r => bucketAge(computeAgeDays(r, t)));
+    const ftwM = groupCount(filterByRange(inboundSearchRows, snapRanges.FTW), r => bucketAge(computeAgeDays(r, t)));
+    const ftmM = groupCount(filterByRange(inboundSearchRows, snapRanges.FTM), r => bucketAge(computeAgeDays(r, t)));
+    const ftyM = groupCount(filterByRange(inboundSearchRows, snapRanges.FTY), r => bucketAge(computeAgeDays(r, t)));
+    const rows = buckets.map(b => ({
+      "Ageing Bucket": b,
+      "Total (Filtered)": totalM.get(b) || 0,
+      "FTD": ftdM.get(b) || 0,
+      "FTW": ftwM.get(b) || 0,
+      "FTM": ftmM.get(b) || 0,
+      "FTY": ftyM.get(b) || 0,
+    }));
+    downloadCSV("Inbound_Ageing_Snapshot.csv", rows);
+  };
+
+  const exportGrouped = (filename, keyLabel, keyFn) => {
+    const total = groupCount(filteredRows, keyFn);
+    const snap = makeSnapshotCounts(inboundSearchRows, keyFn);
+    const keys = new Set([...total.keys(), ...snap.FTD.keys(), ...snap.FTW.keys(), ...snap.FTM.keys(), ...snap.FTY.keys()]);
+    const rows = Array.from(keys).map(k => ({
+      [keyLabel]: k,
+      "Total (Filtered)": total.get(k) || 0,
+      "FTD": snap.FTD.get(k) || 0,
+      "FTW": snap.FTW.get(k) || 0,
+      "FTM": snap.FTM.get(k) || 0,
+      "FTY": snap.FTY.get(k) || 0,
+    })).sort((a,b)=>b["Total (Filtered)"]-a["Total (Filtered)"]);
+    downloadCSV(filename, rows);
+  };
+
+  const exportZone = () => exportGrouped("Inbound_Zone_Wise_Snapshot.csv", "Zone", (r)=> norm(mapping.zone ? r[mapping.zone] : "") || "(Blank)");
+  const exportAssigned = () => exportGrouped("Inbound_AssignedTo_Snapshot.csv", "Assigned To", (r)=> norm(mapping.assignedTo ? r[mapping.assignedTo] : "") || "(Blank)");
+  const exportDept = () => exportGrouped("Inbound_AssignedDepartment_Snapshot.csv", "Assigned Department", (r)=> norm(mapping.assignedDept ? r[mapping.assignedDept] : "") || "(Blank)");
+
+  const exportZoneType = () => {
+    const keyFn = (r) => {
+      const z = norm(mapping.zone ? r[mapping.zone] : "") || "(Blank)";
+      const t = classifyType(r);
+      return z + " | " + t;
+    };
+    const total = groupCount(filteredRows, keyFn);
+    const snap = makeSnapshotCounts(inboundSearchRows, keyFn);
+    const keys = new Set([...total.keys(), ...snap.FTD.keys(), ...snap.FTW.keys(), ...snap.FTM.keys(), ...snap.FTY.keys()]);
+    const rows = Array.from(keys).map(k => {
+      const parts = k.split(" | ");
+      return {
+        Zone: parts[0] || "",
+        Type: parts[1] || "",
+        "Total (Filtered)": total.get(k) || 0,
+        FTD: snap.FTD.get(k) || 0,
+        FTW: snap.FTW.get(k) || 0,
+        FTM: snap.FTM.get(k) || 0,
+        FTY: snap.FTY.get(k) || 0,
+      };
+    }).sort((a,b)=> (a.Zone.localeCompare(b.Zone)) || (b["Total (Filtered)"]-a["Total (Filtered)"]));
+    downloadCSV("Inbound_Zone_x_Type_Snapshot.csv", rows);
+  };
+
+  const exportAllFiltered = () => {
+    if (!filteredRows.length) { alert("No filtered rows to export."); return; }
+    downloadCSV("Inbound_Filtered_Rows.csv", filteredRows.map(r => ({...r})));
+  };
+
+  const exportSummary = () => {
+    const snapRanges = getSnapshotRanges();
+    const snapRows = (label) => mapping.createdDate ? filterByRange(inboundSearchRows, snapRanges[label]) : inboundSearchRows;
+    const rows = [
+      {Metric:"Inbound tickets created (Filtered)", Value: filteredRows.length},
+      {Metric:"Tech (Filtered)", Value: filteredRows.filter(r=>classifyType(r)==="Tech").length},
+      {Metric:"Non-Tech (Filtered)", Value: filteredRows.filter(r=>classifyType(r)==="Non-Tech").length},
+      {Metric:"Refund (Filtered)", Value: filteredRows.filter(r=>classifyType(r)==="Refund").length},
+      {Metric:"Inbound tickets (FTD)", Value: snapRows("FTD").length},
+      {Metric:"Inbound tickets (FTW)", Value: snapRows("FTW").length},
+      {Metric:"Inbound tickets (FTM)", Value: snapRows("FTM").length},
+      {Metric:"Inbound tickets (FTY)", Value: snapRows("FTY").length},
+      {Metric:"Filter Range", Value: activeRange},
+      {Metric:"Created Date Column", Value: mapping.createdDate || ""},
+      {Metric:"Inbound Dept Column", Value: mapping.inboundDept || ""},
+      {Metric:"Assigned To Column", Value: mapping.assignedTo || ""},
+      {Metric:"Assigned Dept Column", Value: mapping.assignedDept || ""},
+      {Metric:"Zone Column", Value: mapping.zone || ""},
+      {Metric:"Type Source Column", Value: mapping.typeHint || ""},
+    ];
+    downloadCSV("Inbound_Dashboard_Summary.csv", rows);
+  };
+
+  const setActivePill = (name) => {
+    activeRange = name;
+    document.querySelectorAll(".pill").forEach(p => p.classList.toggle("active", p.dataset.range === name));
+    $("rangeTag").textContent = "Filter Range: " + name;
+    if (name === "CUSTOM") {
+      $("customRange").classList.remove("hidden");
+      $("customRange").style.display = "flex";
+    } else {
+      $("customRange").classList.add("hidden");
+      $("customRange").style.display = "none";
+    }
+    if (rawRows.length) applyFilters();
+  };
+
+  document.querySelectorAll(".pill").forEach(p => p.addEventListener("click", () => setActivePill(p.dataset.range)));
+
+  $("applyCustomBtn").addEventListener("click", () => {
+    const f = $("fromDate").value ? new Date($("fromDate").value) : null;
+    const t = $("toDate").value ? new Date($("toDate").value) : null;
+    customFrom = f ? new Date(f.getFullYear(), f.getMonth(), f.getDate()) : null;
+    customTo = t ? new Date(t.getFullYear(), t.getMonth(), t.getDate()) : null;
+    if (rawRows.length) applyFilters();
+  });
+
+  $("searchBox").addEventListener("input", (e) => {
+    searchTerm = e.target.value || "";
+    if (rawRows.length) applyFilters();
+  });
+
+  $("exportAgeingBtn").addEventListener("click", exportAgeing);
+  $("exportZoneBtn").addEventListener("click", exportZone);
+  $("exportAssignedBtn").addEventListener("click", exportAssigned);
+  $("exportDeptBtn").addEventListener("click", exportDept);
+  $("exportZoneTypeBtn").addEventListener("click", exportZoneType);
+  $("exportAllBtn").addEventListener("click", exportAllFiltered);
+  $("exportSummaryBtn").addEventListener("click", exportSummary);
+
+  $("resetBtn").addEventListener("click", () => {
+    rawRows = []; inboundRowsAll = []; filteredRows = []; inboundSearchRows = [];
+    mapping = {createdDate:null,assignedTo:null,assignedDept:null,zone:null,inboundDept:null,age:null,ageing:null,typeHint:null};
+    $("fileInput").value = "";
+    $("subline").textContent = "Upload raw data (.xlsx / .xls / .csv) to view metrics";
+    $("mappingNote").textContent = "Waiting for file…";
+    ["ageingTable","zoneTable","assignedTable","deptTable","zoneTypeTable"].forEach(id => $(id).innerHTML = "");
+    ["kpiTotal","kpiTech","kpiNonTech","kpiRefund"].forEach(id => $(id).textContent = "0");
+    ["kpiTotalSnap","kpiTechSnap","kpiNonTechSnap","kpiRefundSnap"].forEach(id => $(id).textContent = "FTD: 0 • FTW: 0 • FTM: 0 • FTY: 0");
+    $("warnings").classList.add("hidden"); $("warnings").textContent = "";
+    $("rowsTag").textContent = "Rows: 0"; $("inboundTag").textContent = "Inbound Rows: 0";
+  });
+
+  $("fileInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === "undefined") {
+      alert("XLSX library not loaded. If you are offline, download xlsx.full.min.js and place it next to this HTML, then update the script src to './xlsx.full.min.js'.");
+      return;
+    }
+
+    try {
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, {type:"array", cellDates:true});
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:""});
+      if (!rows.length) { alert("No rows found in the first sheet."); return; }
+      rawRows = rows;
+      mapping = detectColumns(rawRows);
+      $("subline").textContent = `Loaded: ${file.name} • Sheet: ${sheetName} • Rows: ${fmtInt(rawRows.length)}`;
+
+      const r = getFilterRange(activeRange);
+      const toISO = (d) => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+      $("fromDate").value = toISO(r.from);
+      $("toDate").value = toISO(r.to);
+
+      applyFilters();
+    } catch (err) {
+      console.error(err);
+      alert("File read failed. Try saving the Excel as a normal .xlsx and re-upload. Error: " + (err?.message || err));
+    }
+  });
+
+  setActivePill("YTD");
+})();
+</script>
+</body>
+</html>
